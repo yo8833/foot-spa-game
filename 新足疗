@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>足疗店物语</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #1b1412;
+  color: #fff;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.game {
+  position: relative;
+  width: min(100vw, 150vh);
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #8b7061 0%, #5b453b 68%, #3c2c25 100%);
+  box-shadow: 0 24px 70px rgba(0,0,0,.65);
+}
+.wall-sign {
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(28px, 5vw, 68px);
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  color: rgba(45, 30, 24, 0.35);
+  pointer-events: none;
+}
+.stage {
+  position: absolute;
+  inset: 14% 18% 22% 18%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 16px;
+}
+.char-slot {
+  height: 96%;
+  aspect-ratio: 1 / 2.6;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(33, 25, 22, 0.45);
+  border: 1.5px solid rgba(247, 201, 199, 0.4);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.char-slot canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.char-label {
+  position: absolute;
+  bottom: 6px;
+  background: rgba(33, 25, 22, 0.85);
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.top-bar {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  right: 2%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  z-index: 4;
+}
+.hud {
+  background: rgba(33, 25, 22, 0.88);
+  border: 1px solid rgba(247, 201, 199, 0.45);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: clamp(12px, 1.2vw, 16px);
+  line-height: 1.5;
+}
+.guest-tabs {
+  position: absolute;
+  top: 14%;
+  left: 2%;
+  display: flex;
+  gap: 6px;
+  z-index: 4;
+}
+.guest-tabs button.active {
+  background: #f08aa8;
+  color: #211916;
+}
+.panel {
+  position: absolute;
+  right: 2%;
+  top: 24%;
+  width: 14%;
+  display: grid;
+  gap: 8px;
+  z-index: 4;
+}
+button {
+  border: 2px solid #f7c9c7;
+  background: #d66d8d;
+  color: #fff;
+  font-size: clamp(11px, 1.3vw, 17px);
+  font-weight: bold;
+  border-radius: 12px;
+  padding: 9px 6px;
+  cursor: pointer;
+}
+button:active { transform: scale(.97); }
+.dialog {
+  position: absolute;
+  left: 2%;
+  bottom: 13%;
+  width: 44%;
+  min-height: 64px;
+  background: rgba(33, 25, 22, 0.9);
+  border: 1px solid rgba(247, 201, 199, 0.4);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: clamp(12px, 1.25vw, 16px);
+  z-index: 4;
+}
+.bottom {
+  position: absolute;
+  left: 2%;
+  bottom: 2.5%;
+  right: 2%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
+}
+.progress {
+  flex: 1;
+  height: 12px;
+  background: #49353b;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar {
+  width: 0%;
+  height: 100%;
+  background: #f17ba2;
+  transition: width .2s;
+}
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="wall-sign">足 疗 店</div>
+
+  <div class="top-bar">
+    <div class="hud">
+      客人：<strong id="guestName">健身博主</strong> · ♥ 好感度 <span id="guestAff">35</span>%<br>
+      <label style="cursor:pointer;text-decoration:underline;">
+        载入图一高清人物表
+        <input type="file" accept="image/*" id="sheetFile" hidden>
+      </label>
+    </div>
+    <div class="hud" style="text-align:right;">
+      🪙 金币：<span id="coins">5000</span><br>
+      877号技师大脚 · ♥ <span id="techAff">70</span>%
+    </div>
+  </div>
+
+  <div class="guest-tabs" id="tabs"></div>
+
+  <div class="stage">
+    <div class="char-slot">
+      <canvas id="guestCanvas" width="420" height="1080"></canvas>
+      <div class="char-label" id="guestLabel">健身博主</div>
+    </div>
+    <div class="char-slot">
+      <canvas id="techCanvas" width="420" height="1080"></canvas>
+      <div class="char-label">877号技师大脚</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <button onclick="chat()">💬 聊天</button>
+    <button onclick="touch()">✋ 触碰</button>
+    <button onclick="gift()">🎁 送礼</button>
+    <button onclick="report()">🚨 报警</button>
+  </div>
+
+  <div class="dialog" id="dialog">
+    系统：点击左上角“载入图一高清人物表”，即可无损显示对应人物立绘（当前：健身博主）。
+  </div>
+
+  <div class="bottom">
+    <button onclick="massage()">▶ 继续按摩</button>
+    <button onclick="pause()">Ⅱ 暂停</button>
+    <button onclick="skip()">⏩ 跳过</button>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+  </div>
+</div>
+
+<script>
+// 图一中各人物的大致横向裁切比例（可按实际图片微调）
+const CROPS = {
+  tech:    { name: "877号技师大脚", x: 0.032, w: 0.132 },
+  sport:   { name: "体育生",        x: 0.168, w: 0.142 },
+  fitness: { name: "健身博主",      x: 0.312, w: 0.172 },
+  student: { name: "学生哥",        x: 0.492, w: 0.132 }
+};
+
+const guests = [
+  { key: "sport",   name: "体育生",   aff: 40, line: "跑完步小腿好紧，帮我按按。" },
+  { key: "fitness", name: "健身博主", aff: 35, line: "今天练腿状态不错，力度可以再大点。" },
+  { key: "student", name: "学生哥",   aff: 50, line: "坐太久脚有点麻，麻烦了。" }
+];
+
+let idx = 1;
+let coins = 5000;
+let techAff = 70;
+let progress = 0;
+let paused = false;
+let sheet = null;
+
+const tabsEl = document.getElementById("tabs");
+guests.forEach((g, i) => {
+  const b = document.createElement("button");
+  b.textContent = g.name;
+  b.onclick = () => selectGuest(i);
+  tabsEl.appendChild(b);
+});
+
+function drawCrop(canvasId, key) {
+  const c = document.getElementById(canvasId);
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!sheet) return;
+  const spec = CROPS[key];
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  const sx = sheet.naturalWidth * spec.x;
+  const sw = sheet.naturalWidth * spec.w;
+  const sy = sheet.naturalHeight * 0.04;
+  const sh = sheet.naturalHeight * 0.86;
+  ctx.drawImage(sheet, sx, sy, sw, sh, 0, 0, c.width, c.height);
+}
+
+document.getElementById("sheetFile").onchange = (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    sheet = img;
+    render();
+    say("系统：已载入图一人物表，当前显示清晰裁切立绘。");
+  };
+  img.src = URL.createObjectURL(f);
+};
+
+function selectGuest(i) {
+  idx = i;
+  progress = 0;
+  render();
+  say(`${guests[idx].name}：${guests[idx].line}`);
+}
+
+function say(msg) {
+  document.getElementById("dialog").innerHTML = msg;
+}
+
+function render() {
+  const g = guests[idx];
+  document.getElementById("guestName").textContent = g.name;
+  document.getElementById("guestLabel").textContent = g.name;
+  document.getElementById("guestAff").textContent = g.aff;
+  document.getElementById("techAff").textContent = techAff;
+  document.getElementById("coins").textContent = coins;
+  document.getElementById("bar").style.width = progress + "%";
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("active", i === idx));
+  drawCrop("guestCanvas", g.key);
+  drawCrop("techCanvas", "tech");
+}
+
+function massage() {
+  if (paused) return say("系统：已暂停。");
+  progress = Math.min(100, progress + 25);
+  if (progress >= 100) {
+    const gain = 350 + guests[idx].aff * 3;
+    coins += gain;
+    guests[idx].aff = Math.min(100, guests[idx].aff + 5);
+    progress = 0;
+    say(`结算完成！${guests[idx].name} 支付 +${gain} 金币。`);
+  } else {
+    say(`877号技师大脚：按摩进度 ${progress}% 。`);
+  }
+  render();
+}
+function pause() { paused = !paused; say(paused ? "系统：已暂停。" : "系统：继续按摩。"); }
+function skip() { progress = 100; massage(); }
+function chat() { guests[idx].aff = Math.min(100, guests[idx].aff + 4); render(); say(`${guests[idx].name}：聊完轻松多了。`); }
+function touch() { techAff = Math.min(100, techAff + 3); render(); say("877号技师大脚：调整了按压位置。"); }
+function gift() {
+  if (coins < 200) return say("系统：金币不足 200。");
+  coins -= 200; guests[idx].aff = Math.min(100, guests[idx].aff + 10);
+  render(); say("系统：送礼成功，好感度 +10%。");
+}
+function report() { say("系统：已通知店长。"); }
+
+selectGuest(1);
+</script>
+</body>
+</html>
