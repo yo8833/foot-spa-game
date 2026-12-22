@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>足疗店物语（完整存档版）</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#18110f;color:#fff;font-family:system-ui,-apple-system,sans-serif;gap:12px;padding:12px;box-sizing:border-box}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:15px}
+  .stage{width:100%;max-width:420px;border-radius:14px;background:#2e211b;padding:14px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #5a4336}
+  .meter{width:100%;height:10px;border-radius:999px;background:#18110f;overflow:hidden}
+  .meter>i{display:block;height:100%;width:0;background:#d99b52;transition:width .15s}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  button,.pick{padding:9px 14px;border:0;border-radius:10px;background:#d99b52;color:#1b120c;font-weight:700;font-size:13px;cursor:pointer}
+  .sub{background:#4b382e;color:#fff}
+  .roster{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:420px}
+  .tab{padding:5px 9px;border-radius:8px;background:#2a1e18;border:1px solid #5a4336;color:#e8d8cc;font-size:12px}
+  .tab.active{background:#d99b52;color:#1b120c;font-weight:700}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:420px}
+  .slot{height:84px;border-radius:10px;background:#3c2c24;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;overflow:hidden;border:1px solid transparent}
+  .slot.active{border-color:#d99b52}
+  .slot img{width:100%;height:100%;object-fit:cover}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span>金币：<b id="gold">0</b></span>
+    <span>等级：Lv.<b id="lv">1</b></span>
+    <span>进度：<b id="prog">0</b>%</span>
+  </div>
+  <div class="stage">
+    <div id="tip">当前接待：877大脚</div>
+    <div class="meter"><i id="barFill"></i></div>
+    <div class="row">
+      <button id="hit">按脚赚金币</button>
+      <button id="upg" class="sub">升级 (费150)</button>
+      <label class="pick sub">选6张立绘<input id="picker" type="file" accept="image/*" multiple hidden></label>
+      <button id="reset" class="sub">清档</button>
+    </div>
+  </div>
+  <div class="roster" id="roster"></div>
+  <div class="slots" id="slots"></div>
+<script>
+  const KEY = 'foot_spa_save_v3';
+  const names = ['877大脚','体育生','健身博主','学生哥','91矮妹','27红果'];
+
+  // 默认立绘配置：按顺序对应仓库里的 assets/1.png ~ assets/6.png
+  // 若某张是 jpg 或外部图床链接，直接改对应字符串即可
+  const defaultImgs = [
+    './assets/1.png',
+    './assets/2.png',
+    './assets/3.png',
+    './assets/4.png',
+    './assets/5.png',
+    './assets/6.png'
+  ];
+
+  const makeInitial = () => ({ gold: 0, lv: 1, prog: 0, cur: 0, imgs: [...defaultImgs] });
+  let state = makeInitial();
+
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = Object.assign(makeInitial(), parsed);
+      if (!Array.isArray(state.imgs) || state.imgs.length !== 6) state.imgs = [...defaultImgs];
+    }
+  } catch (e) {}
+
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { document.getElementById('tip').textContent = '图片太大未写入存档，当前局仍可用'; }
+  };
+
+  const upgCost = () => state.lv * 150;
+  const reward = () => 100 + (state.lv - 1) * 40;
+
+  const render = () => {
+    document.getElementById('gold').textContent = state.gold;
+    document.getElementById('lv').textContent = state.lv;
+    document.getElementById('prog').textContent = state.prog;
+    document.getElementById('barFill').style.width = state.prog + '%';
+    document.getElementById('upg').textContent = '升级 (费' + upgCost() + ')';
+    document.getElementById('tip').textContent = '当前接待：' + names[state.cur];
+
+    const roster = document.getElementById('roster');
+    roster.innerHTML = '';
+    names.forEach((n, i) => {
+      const b = document.createElement('button');
+      b.className = 'tab' + (i === state.cur ? ' active' : '');
+      b.textContent = n;
+      b.onclick = () => { state.cur = i; save(); render(); };
+      roster.appendChild(b);
+    });
+
+    const slots = document.getElementById('slots');
+    slots.innerHTML = '';
+    names.forEach((n, i) => {
+      const d = document.createElement('div');
+      d.className = 'slot' + (i === state.cur ? ' active' : '');
+      const src = state.imgs[i];
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = n;
+        img.onerror = () => {
+          d.textContent = n;
+        };
+        d.innerHTML = '';
+        d.appendChild(img);
+      } else {
+        d.textContent = n;
+      }
+      d.onclick = () => { state.cur = i; save(); render(); };
+      slots.appendChild(d);
+    });
+  };
+
+  document.getElementById('hit').onclick = () => {
+    state.prog += 20;
+    if (state.prog >= 100) {
+      state.prog = 0;
+      const gain = reward();
+      state.gold += gain;
+      document.getElementById('tip').textContent = names[state.cur] + ' 服务完成 +' + gain + ' 金币';
+    }
+    save();
+    render();
+  };
+
+  document.getElementById('upg').onclick = () => {
+    const cost = upgCost();
+    if (state.gold < cost) { document.getElementById('tip').textContent = '金币还差 ' + (cost - state.gold); return; }
+    state.gold -= cost;
+    state.lv += 1;
+    save();
+    render();
+  };
+
+  document.getElementById('picker').onchange = e => {
+    [...e.target.files].slice(0, 6).forEach((f, i) => {
+      const r = new FileReader();
+      r.onload = () => { state.imgs[i] = r.result; save(); render(); };
+      r.readAsDataURL(f);
+    });
+  };
+
+  document.getElementById('reset').onclick = () => {
+    state = makeInitial();
+    localStorage.removeItem(KEY);
+    render();
+  };
+
+  render();
+</script>
+</body>
+</html>
