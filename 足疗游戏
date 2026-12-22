@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>足疗店</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #1d1512; color: #f6eadf; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .stage { position: relative; width: min(100vw, 1100px); aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #5d473a 0%, #3a2b23 100%); box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+    .bg-title { position: absolute; top: 14%; left: 50%; transform: translateX(-50%); font-size: clamp(28px, 5vw, 64px); letter-spacing: .25em; color: rgba(255,235,210,.22); font-weight: 700; pointer-events: none; }
+    .hud-top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; z-index: 5; }
+    .card { background: rgba(34,24,19,.86); border: 1px solid rgba(255,225,195,.2); border-radius: 12px; padding: 8px 12px; min-width: 190px; }
+    .bar { height: 7px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; background: #e58ca3; }
+    .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .coins-row { display: flex; align-items: center; gap: 8px; }
+    .pill { background: rgba(34,24,19,.88); border: 1px solid rgba(255,225,195,.22); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+    .bubble { position: absolute; top: 18%; left: 52%; transform: translateX(-50%); background: #f7efe8; color: #2b1d17; padding: 12px 16px; border-radius: 14px; max-width: 280px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); z-index: 4; }
+    .side-actions { position: absolute; right: 14px; top: 52%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+    .side-actions button { width: 92px; padding: 10px 8px; border-radius: 14px; border: 2px solid rgba(255,235,220,.35); background: rgba(196,126,122,.92); color: #fff; font-weight: 700; cursor: pointer; }
+    .bottom-left { position: absolute; left: 14px; bottom: 14px; width: min(360px, 44%); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+    .log { background: rgba(24,17,14,.82); border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.5; max-height: 86px; overflow: auto; }
+    .controls { background: rgba(24,17,14,.88); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+    .controls label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .bottom-center { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 10px; z-index: 5; }
+    .bottom-center button { padding: 12px 18px; border-radius: 12px; border: none; font-weight: 700; color: #fff; cursor: pointer; }
+    .btn-play { background: #d97a96; }
+    .btn-pause { background: #6f73a8; }
+    .btn-skip { background: #b88246; }
+    .alarm { position: absolute; right: 14px; bottom: 14px; background: #d96b7b; color: #fff; border: none; border-radius: 14px; padding: 10px 16px; font-weight: 700; cursor: pointer; z-index: 5; }
+    .scene-art { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: end; padding: 0 8% 12%; gap: 16px; pointer-events: none; }
+    .slot { height: 72%; border: 2px dashed rgba(255,235,210,.25); border-radius: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(0,0,0,.18); }
+    .slot img { width: 100%; height: 100%; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="bg-title">足 疗 店</div>
+
+    <div class="hud-top">
+      <div class="card">
+        <div id="guestName">健身博主（客人）</div>
+        <div class="bar"><i id="guestAff" style="width:35%"></i></div>
+      </div>
+      <div class="right-hud">
+        <div class="coins-row">
+          <div class="pill">🪙 <span id="coins">5000</span></div>
+          <button class="pill" id="settingsBtn">⚙️</button>
+        </div>
+        <div class="card">
+          <div id="staffName">877号技师大脚</div>
+          <div class="bar"><i id="staffAff" style="width:70%"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bubble" id="bubble">877号技师大脚：嗯…力度可以再大一点吗？</div>
+
+    <div class="scene-art">
+      <div class="slot"><img id="guestImg" alt="客人立绘" onerror="this.style.display='none'" /></div>
+      <div class="slot"><img id="staffImg" alt="技师立绘" onerror="this.style.display='none'" /></div>
+    </div>
+
+    <div class="side-actions">
+      <button data-act="聊天">💬 聊天</button>
+      <button data-act="触碰">✋ 触碰</button>
+      <button data-act="亲吻">💋 亲吻</button>
+      <button data-act="换衣">👕 换衣</button>
+      <button data-act="送礼">🎁 送礼</button>
+    </div>
+
+    <div class="bottom-left">
+      <div class="log" id="log">
+        <div>系统：你选择了 健身博主</div>
+        <div>系统：你选择了 877号技师大脚</div>
+      </div>
+      <div class="controls">
+        <label>按摩力度 <input id="power" type="range" min="1" max="100" value="65" /></label>
+        <label>按摩时间
+          <select id="duration">
+            <option value="15">15分钟</option>
+            <option value="30" selected>30分钟</option>
+            <option value="60">60分钟</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="bottom-center">
+      <button class="btn-play" id="continueBtn">▶ 继续按摩</button>
+      <button class="btn-pause" id="pauseBtn">⏸ 暂停</button>
+      <button class="btn-skip" id="skipBtn">⏭ 跳过</button>
+    </div>
+
+    <button class="alarm" id="alarmBtn">🚨 报警<br><small>如被骚扰，可点击报警</small></button>
+  </div>
+
+  <script>
+    // 替换为你仓库里实际存在的图片路径（例如 ./健美运动员.png.PNG）
+    const guestImg = document.getElementById("guestImg");
+    const staffImg = document.getElementById("staffImg");
+    guestImg.src = "./健美运动员.png.PNG";
+    staffImg.src = "./治疗师-bob.png.PNG";
+
+    const logEl = document.getElementById("log");
+    const bubbleEl = document.getElementById("bubble");
+    const coinsEl = document.getElementById("coins");
+    let coins = 5000;
+    let running = true;
+
+    function pushLog(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    document.querySelectorAll(".side-actions button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.act;
+        bubbleEl.textContent = `877号技师大脚：刚刚点了「${act}」，继续吗？`;
+        pushLog(`互动：执行了 ${act}`);
+      });
+    });
+
+    document.getElementById("continueBtn").onclick = () => { running = true; coins += 50; coinsEl.textContent = coins; pushLog("系统：继续按摩（+50金币）"); };
+    document.getElementById("pauseBtn").onclick = () => { running = false; pushLog("系统：已暂停"); };
+    document.getElementById("skipBtn").onclick = () => { coins += 120; coinsEl.textContent = coins; pushLog("系统：跳过本段按摩"); };
+    document.getElementById("alarmBtn").onclick = () => { bubbleEl.textContent = "系统：已触发安全提醒！"; pushLog("警告：点击了报警按钮"); };
+  </script>
+</body>
+</html>
